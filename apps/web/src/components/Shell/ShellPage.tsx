@@ -5,8 +5,8 @@ import {
   useCanFitDetailsColumn,
   useIsMobile,
 } from "@core/hooks/useIsMobile.ts";
-import useLocalStorage from "@core/hooks/useLocalStorage.ts";
 import { useDetailsWidth } from "@core/shell/useDetailsWidth.ts";
+import { useAppStore } from "@core/stores";
 import { cn } from "@core/utils/cn.ts";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useLocation, useMatches } from "@tanstack/react-router";
@@ -70,11 +70,6 @@ export interface ShellPageProps {
   noPadding?: boolean;
   contentClassName?: string;
 }
-
-/** Remembered across pages and reloads. */
-export const DETAILS_PANEL_STORAGE_KEY = "meshtastic:detailsPanelOpen";
-
-const readBoolean = (value: string): boolean => value === "true";
 
 /** The desktop sidebar's width (`w-[300px]`), for the details column's room. */
 const SIDEBAR_WIDTH = 300;
@@ -178,11 +173,9 @@ export const ShellPage = ({
   const { t } = useTranslation("ui");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
-  const [detailsOpen, setDetailsOpen] = useLocalStorage<boolean>(
-    DETAILS_PANEL_STORAGE_KEY,
-    true,
-    { serializer: String, deserializer: readBoolean },
-  );
+  // Remembered across pages and reloads, in the app store.
+  const detailsOpen = useAppStore((state) => state.detailsPanelOpen);
+  const toggleDetailsPanel = useAppStore((state) => state.toggleDetailsPanel);
   const pathname = useLocation({ select: (location) => location.pathname });
   const mainRef = useRef<HTMLElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -320,7 +313,7 @@ export const ShellPage = ({
                     aria-controls={detailsOpen ? detailsId : undefined}
                     variant="rail"
                     icon={<PanelRightIcon className="size-5" />}
-                    onClick={() => setDetailsOpen((open) => !open)}
+                    onClick={toggleDetailsPanel}
                   />
                 ) : null}
 

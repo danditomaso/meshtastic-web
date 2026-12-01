@@ -35,13 +35,26 @@ import type {
   RasterSource,
 } from "./types.ts";
 
+import { recordNotificationKey } from "@core/firmware/updateCheck.ts";
+import type { MapView } from "@core/nodes/mapView.ts";
+import {
+  browserLocalStorage,
+  defaultUiPrefs,
+  forgetLegacyUiPrefs,
+  parseUiPrefs,
+  readLegacyUiPrefs,
+  UI_PREF_KEYS,
+  type UiPrefs,
+} from "./uiPrefs.ts";
+
 const IDB_KEY_NAME = "meshtastic-app-store";
 /**
  * 0: rasterSources only.
  * 1: adds nodeListSorts, the sort each node list keeps.
  * 2: adds emojiFrequency and skinToneIndex, the emoji picker's memory.
  * 3: adds mapLayers, the map's layer choices, lastConversations and
- *    reopenLastConversation.
+ *    reopenLastConversation; and the UI prefs (see uiPrefs.ts), which
+ *    load from their old localStorage keys until first saved here.
  */
 export const CURRENT_STORE_VERSION = 3;
 
@@ -60,7 +73,7 @@ export type AppData = {
   lastConversations: LastConversations;
   /** Messages reopens the last conversation; off clears and stops recording. */
   reopenLastConversation: boolean;
-};
+} & UiPrefs;
 
 export interface AppState extends AppData {
   // Ephemeral state (not persisted)
@@ -92,6 +105,16 @@ export interface AppState extends AppData {
     conversation: LastConversation,
   ) => void;
   setReopenLastConversation: (reopen: boolean) => void;
+  setDetailsPanelOpen: (open: boolean) => void;
+  toggleDetailsPanel: () => void;
+  /** Undefined goes back to the default width. */
+  setDetailsPanelWidth: (width: number | undefined) => void;
+  setDrawerWidth: (width: number) => void;
+  setPinnedCommandGroups: (groups: string[]) => void;
+  /** Remembers that a firmware update's notification was shown. */
+  recordFirmwareNotified: (key: string) => void;
+  dismissWelcome: () => void;
+  setMapView: (view: MapView) => void;
 }
 
 export const deviceStoreInitializer: StateCreator<AppState> = (set, _get) => ({
@@ -103,6 +126,7 @@ export const deviceStoreInitializer: StateCreator<AppState> = (set, _get) => ({
   mapLayers: defaultMapLayerSettings,
   lastConversations: {},
   reopenLastConversation: true,
+  ...defaultUiPrefs,
   commandPaletteOpen: false,
   connectionsDrawer: { open: false, view: "list" },
   nodeNumToBeRemoved: 0,
@@ -193,6 +217,32 @@ export const deviceStoreInitializer: StateCreator<AppState> = (set, _get) => ({
         : { reopenLastConversation: false, lastConversations: {} },
     );
   },
+  setDetailsPanelOpen: (open) => {
+    set(() => ({ detailsPanelOpen: open }));
+  },
+  toggleDetailsPanel: () => {
+    set((state) => ({ detailsPanelOpen: !state.detailsPanelOpen }));
+  },
+  setDetailsPanelWidth: (width) => {
+    set(() => ({ detailsPanelWidth: width }));
+  },
+  setDrawerWidth: (width) => {
+    set(() => ({ drawerWidth: width }));
+  },
+  setPinnedCommandGroups: (groups) => {
+    set(() => ({ pinnedCommandGroups: groups }));
+  },
+  recordFirmwareNotified: (key) => {
+    set((state) => ({
+      firmwareNotified: recordNotificationKey(state.firmwareNotified, key),
+    }));
+  },
+  dismissWelcome: () => {
+    set(() => ({ welcomeDismissed: true }));
+  },
+  setMapView: (view) => {
+    set(() => ({ mapView: view }));
+  },
 });
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -249,13 +299,16 @@ export const migrateAppData = (
  * `persistApp` is on.
  */
 const mergeAppData =
-  (withRasterSources: boolean) =>
+  (withRasterSources: boolean, legacyPrefs: () => Partial<UiPrefs>) =>
   (persisted: unknown, current: AppState): AppState => {
+    // A pref not saved here yet comes from its old localStorage key.
+    const prefFallback = { ...defaultUiPrefs, ...legacyPrefs() };
     if (!isRecord(persisted)) {
-      return current;
+      return { ...current, ...parseUiPrefs({}, prefFallback) };
     }
     return {
       ...current,
+      ...parseUiPrefs(persisted, prefFallback),
       nodeListSorts: parseNodeListSorts(persisted.nodeListSorts),
       emojiFrequency: parseEmojiFrequency(persisted.emojiFrequency),
       skinToneIndex: parseSkinToneIndex(persisted.skinToneIndex),
@@ -292,14 +345,25 @@ const persistOptions: PersistOptions<AppState, Partial<AppData>> = {
     mapLayers: s.mapLayers,
     lastConversations: s.lastConversations,
     reopenLastConversation: s.reopenLastConversation,
+    ...Object.fromEntries(UI_PREF_KEYS.map((key) => [key, s[key]])),
   }),
   migrate: migrateAppData,
-  merge: mergeAppData(persistApps),
+  merge: mergeAppData(persistApps, () =>
+    readLegacyUiPrefs(browserLocalStorage()),
+  ),
   onRehydrateStorage: () => (state) => {
     if (!state) {
       return;
     }
     console.debug("AppStore: Rehydrating state", state);
+    // Save the prefs taken from the old localStorage keys here, then drop
+    // the keys; until the save lands they're still the copy to read.
+    const storage = browserLocalStorage();
+    if (Object.keys(readLegacyUiPrefs(storage)).length > 0) {
+      void Promise.resolve(useAppStore.setState({})).then(() =>
+        forgetLegacyUiPrefs(storage),
+      );
+    }
   },
 };
 

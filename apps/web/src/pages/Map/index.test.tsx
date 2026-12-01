@@ -1,4 +1,5 @@
 import { loadMapTranslations } from "@components/Map/mapTestI18n.ts";
+import { useAppStore } from "@core/stores";
 import { makeNode, makeRow, NOW } from "@core/nodes/testNodes.ts";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -116,7 +117,8 @@ describe("Map page", () => {
   beforeEach(() => {
     env.mobile = false;
     env.params = {};
-    localStorage.clear();
+    // The last map view is kept in the app store.
+    useAppStore.setState({ mapView: undefined });
     mapRef.easeTo.mockClear();
   });
 

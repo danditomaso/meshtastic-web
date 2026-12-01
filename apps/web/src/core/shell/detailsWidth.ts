@@ -1,5 +1,4 @@
-/** Remembered per browser; one width for every page's details panel. */
-export const DETAILS_WIDTH_KEY = "meshtastic:detailsPanelWidth";
+/** One width for every page's details panel, kept in the app store. */
 export const DEFAULT_DETAILS_WIDTH = 320;
 export const MIN_DETAILS_WIDTH = 280;
 export const MAX_DETAILS_WIDTH = 640;

@@ -8,12 +8,10 @@ import {
   greatCircleMeters,
   initialFitPhase,
   isMapLoadFailure,
-  MAP_VIEW_STORAGE_KEY,
   MIN_FIT_SPAN,
   nextFitStep,
   parseMapView,
   pickInitialView,
-  serializeMapView,
   shouldPersistMove,
   viewFromRouteParams,
 } from "./mapView.ts";
@@ -22,7 +20,7 @@ const view = { longitude: -122.4, latitude: 37.8, zoom: 9 };
 
 describe("parseMapView", () => {
   it("round-trips a serialised view", () => {
-    expect(parseMapView(serializeMapView(view))).toEqual(view);
+    expect(parseMapView(JSON.stringify(view))).toEqual(view);
   });
 
   it("ignores missing, malformed and out-of-range values", () => {
@@ -83,12 +81,6 @@ describe("fit padding", () => {
   it("clears the desktop node list and layers panels", () => {
     expect(DESKTOP_FIT_PADDING.left).toBe(352);
     expect(DESKTOP_FIT_PADDING.right).toBe(252);
-  });
-});
-
-describe("MAP_VIEW_STORAGE_KEY", () => {
-  it("does not reuse the key older builds wrote every camera move to", () => {
-    expect(MAP_VIEW_STORAGE_KEY).not.toBe("meshtastic:mapView");
   });
 });
 

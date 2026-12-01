@@ -1,8 +1,8 @@
-import useLocalStorage from "@core/hooks/useLocalStorage.ts";
+import { useAppStore } from "@core/stores";
+import { DEFAULT_DRAWER_WIDTH } from "@core/stores/appStore/uiPrefs.ts";
 import { useCallback, useSyncExternalStore } from "react";
 
-export const DRAWER_WIDTH_KEY = "meshtastic:web:sidebar:width";
-export const DEFAULT_DRAWER_WIDTH = 440;
+export { DEFAULT_DRAWER_WIDTH };
 export const MIN_DRAWER_WIDTH = 360;
 export const MAX_DRAWER_WIDTH = 960;
 /** The drawer never takes more than this share of the viewport. */
@@ -25,17 +25,6 @@ export function clampDrawerWidth(width: number, viewportWidth: number): number {
   return Math.min(max, Math.max(MIN_DRAWER_WIDTH, Math.round(width)));
 }
 
-/**
- * Reads a stored width. Anything that is not a finite number falls back to
- * the default; a parse failure is caught by useLocalStorage and does the same.
- */
-export function parseStoredWidth(raw: string): number {
-  const parsed: unknown = JSON.parse(raw);
-  return typeof parsed === "number" && Number.isFinite(parsed)
-    ? parsed
-    : DEFAULT_DRAWER_WIDTH;
-}
-
 const subscribeToResize = (onChange: () => void) => {
   window.addEventListener("resize", onChange);
   return () => window.removeEventListener("resize", onChange);
@@ -53,7 +42,7 @@ export interface DrawerWidth {
 }
 
 /**
- * The desktop drawer width, remembered in localStorage and re-clamped to
+ * The desktop drawer width, remembered in the app store and re-clamped to
  * 360px … min(960px, 75vw) whenever the window resizes.
  */
 export function useDrawerWidth(): DrawerWidth {
@@ -62,11 +51,8 @@ export function useDrawerWidth(): DrawerWidth {
     getViewportWidth,
     () => MAX_DRAWER_WIDTH,
   );
-  const [stored, setStored] = useLocalStorage<number>(
-    DRAWER_WIDTH_KEY,
-    DEFAULT_DRAWER_WIDTH,
-    { deserializer: parseStoredWidth },
-  );
+  const stored = useAppStore((state) => state.drawerWidth);
+  const setStored = useAppStore((state) => state.setDrawerWidth);
 
   const setWidth = useCallback(
     (next: number) => setStored(clampDrawerWidth(next, window.innerWidth)),

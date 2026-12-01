@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DrawerResizeHandle } from "./DrawerResizeHandle.tsx";
-import { DRAWER_WIDTH_KEY, useDrawerWidth } from "./useDrawerWidth.ts";
+import { useAppStore } from "@core/stores";
+import { DEFAULT_DRAWER_WIDTH, useDrawerWidth } from "./useDrawerWidth.ts";
 
 function Harness() {
   const drawerWidth = useDrawerWidth();
@@ -17,7 +18,9 @@ function Harness() {
 
 const handle = () => screen.getByRole("separator");
 const valueNow = () => Number(handle().getAttribute("aria-valuenow"));
-const stored = () => window.localStorage.getItem(DRAWER_WIDTH_KEY);
+const stored = () => useAppStore.getState().drawerWidth;
+const storeWidth = (width: number) =>
+  useAppStore.setState({ drawerWidth: width });
 
 const setViewport = (width: number) => {
   Object.defineProperty(window, "innerWidth", {
@@ -29,12 +32,12 @@ const setViewport = (width: number) => {
 
 describe("DrawerResizeHandle", () => {
   beforeEach(() => {
-    window.localStorage.clear();
+    storeWidth(DEFAULT_DRAWER_WIDTH);
     setViewport(1400);
     HTMLElement.prototype.setPointerCapture = () => {};
   });
   afterEach(() => {
-    window.localStorage.clear();
+    storeWidth(DEFAULT_DRAWER_WIDTH);
   });
 
   it("exposes the width as a vertical separator with its limits", () => {
@@ -47,22 +50,13 @@ describe("DrawerResizeHandle", () => {
   });
 
   it("restores a stored width", () => {
-    window.localStorage.setItem(DRAWER_WIDTH_KEY, "520");
+    storeWidth(520);
     render(<Harness />);
     expect(valueNow()).toBe(520);
   });
 
-  it("falls back to the default for invalid stored values", () => {
-    for (const raw of ['"wide"', "null", "{}", "not json", "NaN"]) {
-      window.localStorage.setItem(DRAWER_WIDTH_KEY, raw);
-      const { unmount } = render(<Harness />);
-      expect(valueNow()).toBe(440);
-      unmount();
-    }
-  });
-
   it("clamps a stored width to the limits and re-clamps on resize", () => {
-    window.localStorage.setItem(DRAWER_WIDTH_KEY, "5000");
+    storeWidth(5000);
     render(<Harness />);
     expect(valueNow()).toBe(960);
 
@@ -86,7 +80,7 @@ describe("DrawerResizeHandle", () => {
     expect(valueNow()).toBe(960);
     fireEvent.keyDown(handle(), { key: "Enter" });
     expect(valueNow()).toBe(440);
-    expect(stored()).toBe("440");
+    expect(stored()).toBe(440);
   });
 
   it("drags from the left edge, previews, then stores on release", () => {
@@ -96,12 +90,13 @@ describe("DrawerResizeHandle", () => {
     fireEvent.pointerDown(el, { button: 0, pointerId: 1, clientX: 900 });
     fireEvent.pointerMove(el, { pointerId: 1, clientX: 800 });
     expect(screen.getByTestId("draft").textContent).toBe("540");
-    expect(stored()).toBeNull();
+    // Nothing stored until release.
+    expect(stored()).toBe(DEFAULT_DRAWER_WIDTH);
 
     fireEvent.pointerUp(el, { pointerId: 1, clientX: 780 });
     expect(screen.getByTestId("draft").textContent).toBe("");
     expect(valueNow()).toBe(560);
-    expect(stored()).toBe("560");
+    expect(stored()).toBe(560);
   });
 
   it("never lets a drag go past the limits", () => {
@@ -128,7 +123,7 @@ describe("DrawerResizeHandle", () => {
   });
 
   it("resets on double-click", () => {
-    window.localStorage.setItem(DRAWER_WIDTH_KEY, "700");
+    storeWidth(700);
     render(<Harness />);
     fireEvent.doubleClick(handle());
     expect(valueNow()).toBe(440);

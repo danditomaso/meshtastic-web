@@ -10,12 +10,6 @@ export interface MapView {
 }
 
 /**
- * Versioned so a view saved by older builds (which stored every camera move,
- * including automatic fits) is not restored over a fresh fit.
- */
-export const MAP_VIEW_STORAGE_KEY = "meshtastic:mapView:v2";
-
-/**
  * react-map-gl reports a failed `import("maplibre-gl")` (a stale chunk
  * after a deploy, a 504, being offline) through `onError` before any map
  * exists, so the event has no target. Tile and style errors come from a
@@ -46,13 +40,6 @@ export const parseMapView = (raw: string | null): MapView | undefined => {
     return undefined;
   }
 };
-
-export const serializeMapView = (view: MapView): string =>
-  JSON.stringify({
-    longitude: view.longitude,
-    latitude: view.latitude,
-    zoom: view.zoom,
-  });
 
 // Route params may arrive parsed (numbers) or raw (strings); accept both.
 const routeViewSchema = z.object({

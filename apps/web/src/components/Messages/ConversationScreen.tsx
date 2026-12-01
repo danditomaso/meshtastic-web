@@ -2,17 +2,13 @@ import { useCollator } from "@components/Nodes/useCollator.ts";
 import { useAdminAccess } from "@components/Nodes/useAdminAccess.ts";
 import { useNodeActions } from "@components/Nodes/useNodeActions.ts";
 import { useNodeLabels } from "@components/Nodes/useNodeLabels.ts";
-import {
-  DETAILS_PANEL_STORAGE_KEY,
-  ShellPage,
-} from "@components/Shell/ShellPage.tsx";
+import { ShellPage } from "@components/Shell/ShellPage.tsx";
 import { channelLabel } from "@core/channels/channelLabel.ts";
 import { isChannelMuted } from "@core/channels/mute.ts";
 import {
   useCanFitDetailsColumn,
   useFitsLabelledActions,
 } from "@core/hooks/useIsMobile.ts";
-import useLocalStorage from "@core/hooks/useLocalStorage.ts";
 import {
   useActiveClient,
   useChannel,
@@ -54,8 +50,6 @@ export interface ConversationScreenProps {
   touch: boolean;
 }
 
-const readBoolean = (value: string): boolean => value === "true";
-
 /**
  * One open conversation: header, message list, composer and details
  * panel, wired to the chat client. Stays mounted across conversations (so
@@ -75,11 +69,7 @@ export const ConversationScreen = ({
   const connected = client !== undefined;
   const { traceroutes, config, setDialogOpen } = useDevice();
   const setNodeNumDetails = useAppStore((state) => state.setNodeNumDetails);
-  const [, setDetailsOpen] = useLocalStorage<boolean>(
-    DETAILS_PANEL_STORAGE_KEY,
-    true,
-    { serializer: String, deserializer: readBoolean },
-  );
+  const setDetailsOpen = useAppStore((state) => state.setDetailsPanelOpen);
   const key = conversationKeyString(conversation);
   const filter = useConversationFilter(conversation);
   // Which conversation asked to be cleared; switching drops the request.

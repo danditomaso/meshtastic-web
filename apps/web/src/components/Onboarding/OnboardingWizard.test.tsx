@@ -1,7 +1,6 @@
 import { MeshRegistryProvider } from "@core/kmp/hooks";
 import { MeshRegistry } from "@core/kmp/registry.ts";
-import { WELCOME_DISMISSED_KEY } from "@core/onboarding/welcome.ts";
-import { useDeviceStore } from "@core/stores";
+import { useAppStore, useDeviceStore } from "@core/stores";
 import type {
   Connection,
   NewConnection,
@@ -73,7 +72,7 @@ const renderWizard = (onFinish = vi.fn()) =>
 
 beforeEach(() => {
   useDeviceStore.setState({ savedConnections: [], activeConnectionId: null });
-  localStorage.clear();
+  useAppStore.setState({ welcomeDismissed: false });
   addConnectionAndConnect.mockReset();
   removeConnection.mockClear();
   disconnect.mockClear();
@@ -95,7 +94,7 @@ describe("OnboardingWizard", () => {
 
   it("remembers it was seen as soon as it opens", () => {
     renderWizard();
-    expect(localStorage.getItem(WELCOME_DISMISSED_KEY)).toBe("1");
+    expect(useAppStore.getState().welcomeDismissed).toBe(true);
   });
 
   it("falls back to HTTP where Bluetooth and USB are unavailable", async () => {
@@ -220,7 +219,7 @@ describe("OnboardingWizard", () => {
     expect(done).toHaveFocus();
     expect(done).toHaveAccessibleDescription("Step 6 of 6 · Done");
     await waitFor(() =>
-      expect(localStorage.getItem(WELCOME_DISMISSED_KEY)).toBe("1"),
+      expect(useAppStore.getState().welcomeDismissed).toBe(true),
     );
 
     await user.click(screen.getByRole("button", { name: "Open web client" }));

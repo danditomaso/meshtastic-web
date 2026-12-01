@@ -1,4 +1,3 @@
-import { NOTIFIED_KEYS_STORAGE_KEY } from "@core/firmware/notify.ts";
 import type { FirmwareUpdateNudge } from "@core/firmware/useFirmwareUpdateNotice.ts";
 import { render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -50,11 +49,16 @@ const installNotification = (permission: NotificationPermission) => {
   return { shown, requestPermission };
 };
 
+let useAppStore: typeof import("@core/stores").useAppStore;
+const notified = () => useAppStore.getState().firmwareNotified;
+
 describe("FirmwareUpdateNotifier", () => {
   beforeEach(async () => {
     vi.resetModules();
     ({ FirmwareUpdateNotifier } = await import("./FirmwareUpdateNotifier.tsx"));
-    window.localStorage.clear();
+    // The fresh module graph's store, which the notifier now uses.
+    ({ useAppStore } = await import("@core/stores"));
+    useAppStore.setState({ firmwareNotified: [] });
     hook.nudge = nudgeFor("2.7.26");
   });
 
@@ -76,26 +80,9 @@ describe("FirmwareUpdateNotifier", () => {
       "2.7.15 is installed. Stable 2.7.26 is available. Open Meshtastic Flasher to update this hardware.",
     );
     expect(requestPermission).not.toHaveBeenCalled();
-    expect(
-      JSON.parse(window.localStorage.getItem(NOTIFIED_KEYS_STORAGE_KEY) ?? ""),
-    ).toEqual(["firmware-update-notified:!1234abcd:heltec-v4:2.7.26"]);
-  });
-
-  it("stays quiet after a remount when storage can't be written", () => {
-    const { shown } = installNotification("granted");
-    const setItem = vi
-      .spyOn(window.localStorage, "setItem")
-      .mockImplementation(() => {
-        throw new DOMException("Quota exceeded", "QuotaExceededError");
-      });
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const { unmount } = render(<FirmwareUpdateNotifier />);
-    unmount();
-    render(<FirmwareUpdateNotifier />);
-    setItem.mockRestore();
-    warn.mockRestore();
-    expect(window.localStorage.getItem(NOTIFIED_KEYS_STORAGE_KEY)).toBeNull();
-    expect(shown).toHaveLength(1);
+    expect(notified()).toEqual([
+      "firmware-update-notified:!1234abcd:heltec-v4:2.7.26",
+    ]);
   });
 
   it("notifies again for a later stable release", () => {
@@ -116,14 +103,14 @@ describe("FirmwareUpdateNotifier", () => {
       render(<FirmwareUpdateNotifier />);
       expect(shown).toHaveLength(0);
       expect(requestPermission).not.toHaveBeenCalled();
-      expect(window.localStorage.getItem(NOTIFIED_KEYS_STORAGE_KEY)).toBeNull();
+      expect(notified()).toEqual([]);
     },
   );
 
   it("does nothing in a browser without notifications", () => {
     vi.stubGlobal("Notification", undefined);
     expect(() => render(<FirmwareUpdateNotifier />)).not.toThrow();
-    expect(window.localStorage.getItem(NOTIFIED_KEYS_STORAGE_KEY)).toBeNull();
+    expect(notified()).toEqual([]);
   });
 
   it("doesn't record the key when the notification can't be created", () => {
@@ -135,7 +122,7 @@ describe("FirmwareUpdateNotifier", () => {
     }
     vi.stubGlobal("Notification", Throwing);
     render(<FirmwareUpdateNotifier />);
-    expect(window.localStorage.getItem(NOTIFIED_KEYS_STORAGE_KEY)).toBeNull();
+    expect(notified()).toEqual([]);
   });
 
   it("stays quiet with nothing to suggest", () => {

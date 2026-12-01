@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { SaveIcon } from "lucide-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DETAILS_WIDTH_KEY } from "@core/shell/detailsWidth.ts";
-import { DETAILS_PANEL_STORAGE_KEY, ShellPage } from "./ShellPage.tsx";
+import { useAppStore } from "@core/stores";
+import { ShellPage } from "./ShellPage.tsx";
+
+const storedWidth = () => useAppStore.getState().detailsPanelWidth;
 
 const viewport = vi.hoisted(() => ({
   mobile: false,
@@ -90,7 +92,10 @@ function renderPage() {
 }
 
 beforeEach(() => {
-  localStorage.clear();
+  useAppStore.setState({
+    detailsPanelOpen: true,
+    detailsPanelWidth: undefined,
+  });
 });
 
 afterEach(() => {
@@ -139,7 +144,7 @@ describe("ShellPage", () => {
       fireEvent.click(toggle);
       expect(toggle).toHaveAttribute("aria-pressed", "false");
       expect(screen.queryByText("details content")).not.toBeInTheDocument();
-      expect(localStorage.getItem(DETAILS_PANEL_STORAGE_KEY)).toBe("false");
+      expect(useAppStore.getState().detailsPanelOpen).toBe(false);
 
       unmount();
       renderPage();
@@ -467,7 +472,7 @@ describe("ShellPage", () => {
       expect(panel()).toHaveStyle({ width: "400px" });
       fireEvent.keyDown(separator(), { key: "ArrowRight" });
       expect(separator()).toHaveAttribute("aria-valuenow", "384");
-      expect(localStorage.getItem(DETAILS_WIDTH_KEY)).toBe("384");
+      expect(storedWidth()).toBe(384);
 
       fireEvent.keyDown(separator(), { key: "End" });
       expect(separator()).toHaveAttribute("aria-valuenow", "640");
@@ -491,50 +496,28 @@ describe("ShellPage", () => {
       });
       fireEvent.pointerMove(separator(), { pointerId: 1, clientX: 900 });
       expect(panel()).toHaveStyle({ width: "420px" });
-      expect(localStorage.getItem(DETAILS_WIDTH_KEY)).toBeNull();
+      expect(storedWidth()).toBeUndefined();
       fireEvent.pointerUp(separator(), { pointerId: 1, clientX: 880 });
       expect(panel()).toHaveStyle({ width: "440px" });
-      expect(localStorage.getItem(DETAILS_WIDTH_KEY)).toBe("440");
+      expect(storedWidth()).toBe(440);
     });
 
     it("resets to the default on double-click", () => {
-      localStorage.setItem(DETAILS_WIDTH_KEY, "500");
+      useAppStore.setState({ detailsPanelWidth: 500 });
       renderPage();
       expect(panel()).toHaveStyle({ width: "500px" });
       fireEvent.doubleClick(separator());
       expect(panel()).toHaveStyle({ width: "320px" });
-      expect(localStorage.getItem(DETAILS_WIDTH_KEY)).toBeNull();
+      expect(storedWidth()).toBeUndefined();
     });
 
     it("clamps a stored width to the room the window has", () => {
-      localStorage.setItem(DETAILS_WIDTH_KEY, "900");
+      useAppStore.setState({ detailsPanelWidth: 900 });
       setViewportWidth(1280);
       renderPage();
       // min(640, 50% of 1280, 1280 - 300 sidebar - 420 main)
       expect(separator()).toHaveAttribute("aria-valuemax", "560");
       expect(panel()).toHaveStyle({ width: "560px" });
-    });
-
-    it("still renders and resizes when storage is blocked", () => {
-      // Blocked site data throws on any access to localStorage.
-      const original = Object.getOwnPropertyDescriptor(window, "localStorage");
-      const blocked = vi.fn(() => {
-        throw new DOMException("blocked", "SecurityError");
-      });
-      Object.defineProperty(window, "localStorage", {
-        configurable: true,
-        get: blocked,
-      });
-      try {
-        renderPage();
-        fireEvent.keyDown(separator(), { key: "ArrowLeft" });
-        expect(separator()).toHaveAttribute("aria-valuenow", "336");
-        expect(blocked).toHaveBeenCalled();
-      } finally {
-        if (original) {
-          Object.defineProperty(window, "localStorage", original);
-        }
-      }
     });
   });
 });

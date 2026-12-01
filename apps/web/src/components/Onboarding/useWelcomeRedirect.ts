@@ -1,16 +1,23 @@
-import {
-  isWelcomeDismissed,
-  shouldShowWelcome,
-} from "@core/onboarding/welcome.ts";
-import { useDeviceStore } from "@core/stores";
+import { shouldShowWelcome } from "@core/onboarding/welcome.ts";
+import { useAppStore, useDeviceStore } from "@core/stores";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
-const subscribeHydration = (onChange: () => void): (() => void) =>
-  useDeviceStore.persist.onFinishHydration(onChange);
-const hasHydrated = (): boolean => useDeviceStore.persist.hasHydrated();
+const subscribeHydration = (onChange: () => void): (() => void) => {
+  const offDevice = useDeviceStore.persist.onFinishHydration(onChange);
+  const offApp = useAppStore.persist.onFinishHydration(onChange);
+  return () => {
+    offDevice();
+    offApp();
+  };
+};
+const hasHydrated = (): boolean =>
+  useDeviceStore.persist.hasHydrated() && useAppStore.persist.hasHydrated();
 
-/** True once the saved connections have loaded from IndexedDB. */
-const useDeviceStoreHydrated = (): boolean =>
+/**
+ * True once the saved connections and the app's prefs (with the welcome
+ * flag) have loaded from IndexedDB.
+ */
+const useStoresHydrated = (): boolean =>
   useSyncExternalStore(subscribeHydration, hasHydrated, hasHydrated);
 
 /**
@@ -23,7 +30,7 @@ export function useWelcomeRedirect(
   goToWelcome: () => void,
   onWelcome: boolean,
 ): void {
-  const hydrated = useDeviceStoreHydrated();
+  const hydrated = useStoresHydrated();
   const decided = useRef(false);
   useEffect(() => {
     if (!hydrated || decided.current) return;
@@ -37,7 +44,7 @@ export function useWelcomeRedirect(
     if (
       shouldShowWelcome(history, {
         hydrated,
-        dismissed: isWelcomeDismissed(),
+        dismissed: useAppStore.getState().welcomeDismissed,
       })
     ) {
       goToWelcome();

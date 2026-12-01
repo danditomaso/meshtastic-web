@@ -6,20 +6,9 @@ import {
 } from "@app/i18n-config.ts";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import useLocalStorage from "./useLocalStorage.ts";
-
-const STORAGE_KEY = "language";
-
-type LanguageState = {
-  language: LangCode;
-};
 
 function useLang() {
   const { i18n } = useTranslation();
-  const [_, setLanguageInStorage] = useLocalStorage<LanguageState | null>(
-    STORAGE_KEY,
-    null,
-  );
 
   const currentLanguage = useMemo((): Lang | undefined => {
     const lang = supportedLanguages.find((l) => l.code === i18n.language);
@@ -33,21 +22,20 @@ function useLang() {
     return new Intl.Collator(i18n.language, { sensitivity: "base" });
   }, [i18n.language]);
 
+  // i18next's language detector keeps the choice in localStorage
+  // (i18n-config.ts), where it's read before the app renders.
   const set = useCallback(
-    async (lng: LangCode, persist = true) => {
+    async (lng: LangCode) => {
       if (i18n.language === lng) {
         return;
       }
       try {
-        if (persist) {
-          setLanguageInStorage({ language: lng });
-        }
         await i18n.changeLanguage(lng);
       } catch (e) {
         console.warn("Failed to change language:", e);
       }
     },
-    [i18n, setLanguageInStorage],
+    [i18n],
   );
 
   const getSupportedLangs = useMemo(

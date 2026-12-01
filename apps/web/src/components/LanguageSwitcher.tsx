@@ -26,7 +26,7 @@ export default function LanguageSwitcher({
 
   const handleLanguageChange = useCallback(
     async (languageCode: LangCode) => {
-      await setLanguage(languageCode, true);
+      await setLanguage(languageCode);
     },
     [setLanguage],
   );

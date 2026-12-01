@@ -209,6 +209,78 @@ async function hydratedStore(persistApp: boolean) {
   return mod;
 }
 
+describe("AppStore – UI prefs", () => {
+  beforeEach(() => {
+    idbMem.clear();
+    localStorage.clear();
+    vi.clearAllMocks();
+  });
+
+  it("keeps the UI prefs across reloads, even with persistApp off", async () => {
+    {
+      const { useAppStore } = await hydratedStore(false);
+      const state = useAppStore.getState();
+      state.toggleDetailsPanel();
+      state.setDetailsPanelWidth(400);
+      state.setDrawerWidth(600);
+      state.setPinnedCommandGroups(["nodes"]);
+      state.recordFirmwareNotified("key-1");
+      state.dismissWelcome();
+      state.setMapView({ longitude: 1, latitude: 2, zoom: 3 });
+    }
+    {
+      const { useAppStore } = await hydratedStore(false);
+      expect(useAppStore.getState()).toMatchObject({
+        detailsPanelOpen: false,
+        detailsPanelWidth: 400,
+        drawerWidth: 600,
+        pinnedCommandGroups: ["nodes"],
+        firmwareNotified: ["key-1"],
+        welcomeDismissed: true,
+        mapView: { longitude: 1, latitude: 2, zoom: 3 },
+      });
+    }
+  });
+
+  it("takes prefs from the old localStorage keys, saves them, then drops the keys", async () => {
+    localStorage.setItem("meshtastic:detailsPanelOpen", "false");
+    localStorage.setItem("meshtastic:web:sidebar:width", "520");
+    localStorage.setItem("meshtastic.welcomeDismissed", "1");
+    localStorage.setItem("theme", "dark");
+    {
+      const { useAppStore } = await hydratedStore(false);
+      expect(useAppStore.getState()).toMatchObject({
+        detailsPanelOpen: false,
+        drawerWidth: 520,
+        welcomeDismissed: true,
+      });
+      await vi.waitFor(() =>
+        expect(localStorage.getItem("meshtastic:web:sidebar:width")).toBeNull(),
+      );
+    }
+    // Theme isn't one of them: it applies before the store loads.
+    expect(localStorage.getItem("theme")).toBe("dark");
+    {
+      const { useAppStore } = await hydratedStore(false);
+      expect(useAppStore.getState()).toMatchObject({
+        detailsPanelOpen: false,
+        drawerWidth: 520,
+        welcomeDismissed: true,
+      });
+    }
+  });
+
+  it("prefers what the store saved over a leftover old key", async () => {
+    {
+      const { useAppStore } = await hydratedStore(false);
+      useAppStore.getState().setDrawerWidth(700);
+    }
+    localStorage.setItem("meshtastic:web:sidebar:width", "520");
+    const { useAppStore } = await hydratedStore(false);
+    expect(useAppStore.getState().drawerWidth).toBe(700);
+  });
+});
+
 describe("AppStore – node list sorts", () => {
   beforeEach(() => {
     idbMem.clear();

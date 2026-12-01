@@ -26,7 +26,6 @@ import {
   type RestoreNotice,
   restoreNotice,
 } from "@core/onboarding/restore.ts";
-import { markWelcomeDismissed } from "@core/onboarding/welcome.ts";
 import {
   type BackAction,
   effectiveUseHttps,
@@ -41,7 +40,7 @@ import {
   wizardReducer,
 } from "@core/onboarding/wizard.ts";
 import { CONNECT_TIMEOUT_MS } from "@core/onboarding/picker.ts";
-import { useDeviceStore } from "@core/stores";
+import { useAppStore, useDeviceStore } from "@core/stores";
 import type { ConnectionStatus } from "@core/stores/deviceStore/types.ts";
 import { Result } from "better-result";
 import {
@@ -275,9 +274,10 @@ export const OnboardingWizard = ({ onFinish }: OnboardingWizardProps) => {
 
   // The wizard opens on its own once: seeing it counts, whether it is
   // finished, skipped or left part way.
+  const dismissWelcome = useAppStore((s) => s.dismissWelcome);
   useEffect(() => {
-    markWelcomeDismissed();
-  }, []);
+    dismissWelcome();
+  }, [dismissWelcome]);
 
   /** Connect, Search again and Try again: run the transport from the click. */
   const beginAttempt = (event: WizardEvent) => {

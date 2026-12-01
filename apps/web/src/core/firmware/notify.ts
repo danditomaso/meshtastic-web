@@ -4,9 +4,6 @@ import {
   shouldNotify,
 } from "./updateCheck.ts";
 
-/** Notification keys already shown, newest last (see `recordNotificationKey`). */
-export const NOTIFIED_KEYS_STORAGE_KEY = "meshtastic:firmwareUpdateNotified";
-
 /** Reads the stored keys, dropping anything that isn't a list of strings. */
 export function parseNotifiedKeys(raw: string): string[] {
   try {

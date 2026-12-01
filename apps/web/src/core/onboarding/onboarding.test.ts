@@ -18,13 +18,7 @@ import {
 import { parseRegion, regionChoices } from "./region.ts";
 import { syncView } from "./syncProgress.ts";
 import { httpTarget, isProfileValid, validateProfile } from "./validation.ts";
-import {
-  hasEverConnected,
-  isWelcomeDismissed,
-  markWelcomeDismissed,
-  shouldShowWelcome,
-  WELCOME_DISMISSED_KEY,
-} from "./welcome.ts";
+import { hasEverConnected, shouldShowWelcome } from "./welcome.ts";
 
 const settings = (name: string, psk: number[] = [1]) =>
   create(Protobuf.Channel.ChannelSettingsSchema, {
@@ -180,31 +174,6 @@ describe("shouldShowWelcome", () => {
 
   it("counts a device remembered from before connections kept node numbers", () => {
     expect(shouldShowWelcome(history([undefined], [99]), ready)).toBe(false);
-  });
-
-  it("persists the dismissed flag and survives failing storage", () => {
-    const store = new Map<string, string>();
-    const storage = {
-      getItem: (key: string) => store.get(key) ?? null,
-      setItem: (key: string, value: string) => {
-        store.set(key, value);
-      },
-    };
-    expect(isWelcomeDismissed(storage)).toBe(false);
-    markWelcomeDismissed(storage);
-    expect(store.get(WELCOME_DISMISSED_KEY)).toBe("1");
-    expect(isWelcomeDismissed(storage)).toBe(true);
-
-    const broken = {
-      getItem: () => {
-        throw new Error("denied");
-      },
-      setItem: () => {
-        throw new Error("denied");
-      },
-    };
-    expect(isWelcomeDismissed(broken)).toBe(false);
-    expect(() => markWelcomeDismissed(broken)).not.toThrow();
   });
 });
 

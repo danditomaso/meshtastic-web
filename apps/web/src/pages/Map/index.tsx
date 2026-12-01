@@ -47,7 +47,6 @@ import {
 } from "@components/UI/Popover.tsx";
 import { useIsMobile } from "@core/hooks/useIsMobile.ts";
 import { useMapFitting } from "@core/hooks/useMapFitting.ts";
-import { createLogger } from "@core/log.ts";
 import { type MapLayerKey, toggleLayer } from "@core/nodes/mapLayers.ts";
 import { useAppStore } from "@core/stores";
 import {
@@ -62,13 +61,10 @@ import {
   MAP_LAYERS_PANEL_WIDTH,
   MAP_NODE_PANEL_WIDTH,
   MAP_OVERLAY_INSET,
-  MAP_VIEW_STORAGE_KEY,
   MOBILE_FIT_PADDING,
   nextFitStep,
   type OverlayReach,
-  parseMapView,
   pickInitialView,
-  serializeMapView,
   shouldPersistMove,
   viewFromRouteParams,
 } from "@core/nodes/mapView.ts";
@@ -95,17 +91,6 @@ import {
   useMap,
   type ViewStateChangeEvent,
 } from "react-map-gl/maplibre";
-
-const log = createLogger("MapPage");
-
-const readSavedView = () => {
-  try {
-    return parseMapView(globalThis.localStorage?.getItem(MAP_VIEW_STORAGE_KEY));
-  } catch (error) {
-    log.warn("failed to read saved map view", { error: String(error) });
-    return undefined;
-  }
-};
 
 const textProp = (value: unknown): string | undefined =>
   typeof value === "string" && value.length > 0 ? value : undefined;
@@ -197,8 +182,9 @@ const MapPage = () => {
   const routeKey = routeView
     ? `${routeView.longitude},${routeView.latitude},${routeView.zoom}`
     : "";
+  const setMapView = useAppStore((state) => state.setMapView);
   const [initialView] = useState(() =>
-    pickInitialView(routeView, readSavedView()),
+    pickInitialView(routeView, useAppStore.getState().mapView),
   );
   const fitPhase = useRef<FitPhase>(initialFitPhase(initialView));
   const [mapLoaded, setMapLoaded] = useState(false);
@@ -360,16 +346,9 @@ const MapPage = () => {
       ) {
         return;
       }
-      try {
-        globalThis.localStorage?.setItem(
-          MAP_VIEW_STORAGE_KEY,
-          serializeMapView({ longitude, latitude, zoom: nextZoom }),
-        );
-      } catch (error) {
-        log.warn("failed to persist map view", { error: String(error) });
-      }
+      setMapView({ longitude, latitude, zoom: nextZoom });
     },
-    [mapLoaded],
+    [mapLoaded, setMapView],
   );
 
   const selectNode = useCallback(

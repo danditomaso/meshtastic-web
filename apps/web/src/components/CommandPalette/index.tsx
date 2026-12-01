@@ -18,7 +18,6 @@ import type {
   CommandAction,
   CommandPageId,
 } from "@core/commandMenu/types.ts";
-import useLocalStorage from "@core/hooks/useLocalStorage.ts";
 import { useToast } from "@core/hooks/useToast.ts";
 import { useActiveClient } from "@core/kmp/hooks";
 import { meshRegistry } from "@core/kmp/registry.ts";
@@ -42,9 +41,6 @@ type AppRoutePath = RouteIds<typeof routeTree>;
  * above, so a typo in the command registry fails the build.
  */
 const routePath = <P extends AppRoutePath>(path: P): P => path;
-
-/** Storage key shared with the previous palette (old ids are migrated). */
-const PINNED_STORAGE_KEY = "pinnedCommandMenuGroups";
 
 /** Pickers list more than the short browsing list, but stay bounded. */
 const pickerLimits: GroupLimits = {
@@ -126,10 +122,9 @@ const OpenCommandMenu = ({ onClose }: { onClose: () => void }) => {
   const { toast } = useToast();
   const { t } = useTranslation("commandPalette");
   const navigate = useNavigate({ from: "/" });
-  const [storedPins, setStoredPins] = useLocalStorage<string[]>(
-    PINNED_STORAGE_KEY,
-    [],
-  );
+  // Old group ids from the previous palette are migrated on read.
+  const storedPins = useAppStore((s) => s.pinnedCommandGroups);
+  const setStoredPins = useAppStore((s) => s.setPinnedCommandGroups);
   const pinned = useMemo(() => migratePinnedGroups(storedPins), [storedPins]);
 
   const [query, setQuery] = useState("");

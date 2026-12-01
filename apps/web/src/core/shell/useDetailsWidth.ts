@@ -1,3 +1,4 @@
+import { useAppStore } from "@core/stores";
 import {
   type RefObject,
   useCallback,
@@ -8,32 +9,9 @@ import {
 import {
   clampDetailsWidth,
   DEFAULT_DETAILS_WIDTH,
-  DETAILS_WIDTH_KEY,
   maxDetailsWidth,
   MIN_DETAILS_WIDTH,
-  parseDetailsWidth,
 } from "./detailsWidth.ts";
-
-const readStored = (): number | undefined => {
-  try {
-    return parseDetailsWidth(window.localStorage.getItem(DETAILS_WIDTH_KEY));
-  } catch {
-    // Storage blocked (private window, site data off): use the default.
-    return undefined;
-  }
-};
-
-const writeStored = (width: number | undefined): void => {
-  try {
-    if (width === undefined) {
-      window.localStorage.removeItem(DETAILS_WIDTH_KEY);
-    } else {
-      window.localStorage.setItem(DETAILS_WIDTH_KEY, String(width));
-    }
-  } catch {
-    // Not remembered, but the panel still resizes for this visit.
-  }
-};
 
 const subscribeToResize = (onChange: () => void) => {
   window.addEventListener("resize", onChange);
@@ -76,7 +54,7 @@ export interface DetailsWidth {
 }
 
 /**
- * The details column's width, remembered per browser and re-clamped as the
+ * The details column's width, remembered in the app store and re-clamped as the
  * window or the shell row (`row`) changes size. `reservedWidth` is what the
  * row's other fixed columns (the sidebar) take.
  */
@@ -90,7 +68,8 @@ export function useDetailsWidth(
     getServerViewportWidth,
   );
   const measured = useElementWidth(row);
-  const [stored, setStored] = useState(readStored);
+  const stored = useAppStore((state) => state.detailsPanelWidth);
+  const setStored = useAppStore((state) => state.setDetailsPanelWidth);
 
   const max = maxDetailsWidth({
     viewportWidth,
@@ -104,14 +83,10 @@ export function useDetailsWidth(
     (next: number) => {
       const width = clampDetailsWidth(next, max);
       setStored(width);
-      writeStored(width);
     },
-    [max],
+    [max, setStored],
   );
-  const reset = useCallback(() => {
-    setStored(undefined);
-    writeStored(undefined);
-  }, []);
+  const reset = useCallback(() => setStored(undefined), [setStored]);
 
   return {
     width: clampDetailsWidth(stored ?? DEFAULT_DETAILS_WIDTH, max),

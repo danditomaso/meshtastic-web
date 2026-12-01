@@ -13,14 +13,10 @@ import { useAdminAccess } from "@components/Nodes/useAdminAccess.ts";
 import { useNodeActions } from "@components/Nodes/useNodeActions.ts";
 import { useNodeLabels } from "@components/Nodes/useNodeLabels.ts";
 import { useNodeRows } from "@components/Nodes/useNodeRows.ts";
-import {
-  DETAILS_PANEL_STORAGE_KEY,
-  ShellPage,
-} from "@components/Shell/ShellPage.tsx";
+import { ShellPage } from "@components/Shell/ShellPage.tsx";
 import { Button } from "@components/UI/Button.tsx";
 import { EmptyState } from "@components/UI/EmptyState.tsx";
 import { useIsMobile } from "@core/hooks/useIsMobile.ts";
-import useLocalStorage from "@core/hooks/useLocalStorage.ts";
 import { useNodeErrors } from "@core/kmp/hooks";
 import {
   countByQuickFilter,
@@ -47,8 +43,6 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-
-const readBoolean = (value: string): boolean => value === "true";
 
 const NodesPage = (): JSX.Element => {
   const { t } = useTranslation("nodes");
@@ -77,11 +71,7 @@ const NodesPage = (): JSX.Element => {
   // Row to focus when the mobile list comes back from a node's details.
   const [returnFocusNum, setReturnFocusNum] = useState<number | undefined>();
   // Shared with ShellPage: selecting a node reopens a hidden details column.
-  const [, setDetailsOpen] = useLocalStorage<boolean>(
-    DETAILS_PANEL_STORAGE_KEY,
-    true,
-    { serializer: String, deserializer: readBoolean },
-  );
+  const setDetailsOpen = useAppStore((state) => state.setDetailsPanelOpen);
 
   const deferredFilterState = useDeferredValue(filterState);
   const deferredSearch = useDeferredValue(search);

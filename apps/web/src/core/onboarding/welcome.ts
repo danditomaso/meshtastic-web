@@ -37,40 +37,5 @@ export function shouldShowWelcome(
   return gate.hydrated && !gate.dismissed && !hasEverConnected(history);
 }
 
-/** localStorage key for the finished-or-skipped flag. */
-export const WELCOME_DISMISSED_KEY = "meshtastic.welcomeDismissed";
-
-type FlagStorage = Pick<Storage, "getItem" | "setItem">;
-
-const defaultStorage = (): FlagStorage | undefined => {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
-  }
-};
-
-/** Reads the dismissed flag; storage that throws counts as not dismissed. */
-export function isWelcomeDismissed(
-  storage: FlagStorage | undefined = defaultStorage(),
-): boolean {
-  try {
-    return storage?.getItem(WELCOME_DISMISSED_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-/** Remembers that the wizard was finished or skipped in this browser. */
-export function markWelcomeDismissed(
-  storage: FlagStorage | undefined = defaultStorage(),
-): void {
-  try {
-    storage?.setItem(WELCOME_DISMISSED_KEY, "1");
-  } catch {
-    // Private windows can refuse storage; the wizard just shows again.
-  }
-}
-
 /** Where the wizard lives; App renders it outside the shell. */
 export const WELCOME_PATH = "/welcome";

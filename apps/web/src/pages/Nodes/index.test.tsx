@@ -107,7 +107,7 @@ describe("Nodes page", () => {
   beforeEach(() => {
     env.mobile = false;
     env.wide = true;
-    localStorage.clear();
+    useAppStore.setState({ detailsPanelOpen: true });
     // The sort is an app preference; start each test from the default.
     useAppStore.getState().setNodeListSort("nodes", DEFAULT_NODE_LIST_SORT);
   });
@@ -179,7 +179,7 @@ describe("Nodes page", () => {
   });
 
   it("reopens a hidden details column when a node is picked", async () => {
-    localStorage.setItem("meshtastic:detailsPanelOpen", "false");
+    useAppStore.setState({ detailsPanelOpen: false });
     const user = userEvent.setup();
     render(<NodesPage />);
     expect(
